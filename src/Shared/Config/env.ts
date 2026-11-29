@@ -18,6 +18,8 @@ const envSchema = z.object({
   GOOGLE_PRIVATE_KEY: z.string().optional().default(""),
   GOOGLE_PRIVATE_KEY_BASE64: z.string().optional().default(""),
   GOOGLE_SHEET_ID: z.string().optional().default(""),
+  ACCESS_TOKEN_KEY: z.string().min(16, "ACCESS_TOKEN_KEY must be at least 16 characters"),
+  ACCESS_TOKEN_EXPIRES_IN: z.string().default("7d"),
 });
 
 const parsed = envSchema.safeParse(process.env);

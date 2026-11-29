@@ -21,3 +21,14 @@ export const registrationLimiter = rateLimit({
     error: "Too many requests. Please try again in a minute.",
   },
 });
+
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Too many login attempts. Please try again after 15 minutes.",
+  },
+});

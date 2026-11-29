@@ -1,4 +1,5 @@
 import express, { type Application } from "express";
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
@@ -9,6 +10,7 @@ import { disconnectRedis, redis, startRedisServer } from "./src/Shared/Lib/redis
 import { errorHandler, notFoundHandler } from "./src/Shared/Middleware/errorHandler.js";
 import otpRoutes from "./src/Shared/Routes/otp.routes.js";
 import communityRoutes from "./src/Shared/Routes/community.routes.js";
+import authRoutes from "./src/Auth/Routes/auth.routes.js";
 import businessRoutes from "./src/Business/Routes/business.routes.js";
 import creatorRoutes from "./src/Creator/Routes/creator.routes.js";
 
@@ -36,6 +38,7 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
+app.use(cookieParser());
 
 app.get("/health", async (_req, res) => {
   try {
@@ -57,6 +60,7 @@ app.get("/health", async (_req, res) => {
 });
 
 // Domain & Shared Routes
+app.use("/api/auth", authRoutes);
 app.use("/api/otp", otpRoutes);
 app.use("/api/community", communityRoutes);
 app.use("/api/business", businessRoutes);

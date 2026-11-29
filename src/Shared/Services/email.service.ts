@@ -179,3 +179,27 @@ export async function sendOtpEmail(
     `
   );
 }
+
+export async function sendLoginOtpEmail(
+  email: string,
+  code: string
+): Promise<{ success: boolean; error?: string }> {
+  return sendEmail(
+    email,
+    `${code} is your ${SITE_NAME} login code`,
+    "Sign in to WeColax",
+    `
+      <p style="color:#ffffff;font-size:16px;margin:0 0 24px 0;">
+        Use this one-time code to sign in to your ${SITE_NAME} dashboard:
+      </p>
+      <div style="background-color:#111111; border: 1px solid #333333; border-radius:12px; padding:32px; text-align:center; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
+        <p style="font-size:42px; font-weight:800; letter-spacing:8px; color:#ffffff; margin:0; line-height: 1; user-select: all; -webkit-user-select: all;">
+          ${escapeHtml(code)}
+        </p>
+      </div>
+      <p style="font-size:14px; color:#888888; margin:0;">
+        This code will expire in 10 minutes. If you didn't request this login, you can safely ignore this email.
+      </p>
+    `
+  );
+}
