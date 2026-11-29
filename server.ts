@@ -1,0 +1,87 @@
+import express, { type Application } from "express";
+import cors from "cors";
+import helmet from "helmet";
+import { pinoHttp } from "pino-http";
+import { env } from "./src/Shared/Config/env.js";
+import { logger } from "./src/Shared/Utils/logger.js";
+import { connectDatabase, disconnectDatabase, prisma } from "./src/Shared/Lib/prisma.js";
+import { disconnectRedis, redis, startRedisServer } from "./src/Shared/Lib/redis.js";
+import { errorHandler, notFoundHandler } from "./src/Shared/Middleware/errorHandler.js";
+import otpRoutes from "./src/Shared/Routes/otp.routes.js";
+import communityRoutes from "./src/Shared/Routes/community.routes.js";
+import businessRoutes from "./src/Business/Routes/business.routes.js";
+import creatorRoutes from "./src/Creator/Routes/creator.routes.js";
+
+const app: Application = express();
+
+if (env.TRUST_PROXY !== "0") {
+  app.set("trust proxy", env.TRUST_PROXY === "true" ? true : Number(env.TRUST_PROXY) || 1);
+}
+
+app.use(pinoHttp({ logger }));
+app.use(helmet());
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/$/, "");
+      if (env.allowedOrigins.includes(normalized)) {
+        return callback(null, origin);
+      }
+      logger.warn({ origin: normalized }, "CORS request blocked");
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ limit: "1mb", extended: true }));
+
+app.get("/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    const redisOk = redis.isOpen ? (await redis.ping()) === "PONG" : false;
+    res.status(200).json({
+      status: "ok",
+      database: "connected",
+      redis: redisOk ? "connected" : "disconnected",
+      timestamp: new Date().toISOString(),
+    });
+  } catch {
+    res.status(503).json({
+      status: "degraded",
+      database: "disconnected",
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+// Domain & Shared Routes
+app.use("/api/otp", otpRoutes);
+app.use("/api/community", communityRoutes);
+app.use("/api/business", businessRoutes);
+app.use("/api/creator", creatorRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+const server = app.listen(env.PORT, async () => {
+  logger.info({ port: env.PORT, allowedOrigins: env.allowedOrigins }, "Wecolax-Backend listening");
+  await startRedisServer();
+  try {
+    await connectDatabase();
+  } catch (err) {
+    logger.error({ err }, "Failed to connect to local PostgreSQL");
+  }
+});
+
+async function shutdown(signal: string) {
+  logger.info({ signal }, "Shutting down server gracefully");
+  server.close(async () => {
+    await Promise.allSettled([disconnectRedis(), disconnectDatabase()]);
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));

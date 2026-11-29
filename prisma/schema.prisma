@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ContentFrequency {
+  ONE_TIME
+  MONTHLY
+  REGULARLY
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  PROFESSIONAL
+}
+
+model Business {
+  id                  String            @id @default(cuid())
+  createdAt           DateTime          @default(now())
+  businessName        String
+  category            String[]
+  categoryOther       String?
+  country             String            @default("")
+  state               String            @default("")
+  city                String
+  instagramOrWebsite  String
+  contentNeeded       String[]
+  contentNeededOther  String?
+  whatsapp            String
+  email               String            @unique
+  logoUrl             String?
+  monthlyBudget       String?
+  frequency           ContentFrequency?
+  feedback            String?
+  status              String            @default("pending")
+}
+
+model Creator {
+  id                    String           @id @default(cuid())
+  createdAt             DateTime         @default(now())
+  fullName              String
+  country               String           @default("")
+  state                 String           @default("")
+  city                  String
+  instagramOrPortfolio  String
+  createsContent        String[]
+  createsContentOther   String?
+  startingPrice         String
+  whatsapp              String
+  email                 String           @unique
+  profilePhotoUrl       String?
+  portfolioLink         String?
+  languages             String[]
+  experienceLevel       ExperienceLevel?
+  feedback              String?
+  status                String           @default("pending")
+}
