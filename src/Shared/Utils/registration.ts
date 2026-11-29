@@ -1,7 +1,8 @@
 import { logger } from "./logger.js";
+import type { AuthUser } from "../../Auth/Services/auth.service.js";
 
 export type RegistrationResult =
-  | { success: true; id: string }
+  | { success: true; id: string; user: AuthUser }
   | { success: false; error: string; fieldErrors?: Record<string, string[]> };
 
 export function isPrismaUniqueViolation(error: unknown): boolean {

@@ -45,7 +45,20 @@ export async function createBusinessRegistration(
       },
     ]);
 
-    return { success: true, id: business.id };
+    return {
+      success: true,
+      id: business.id,
+      user: {
+        id: business.id,
+        email: business.email,
+        role: "business",
+        name: business.businessName,
+        status: business.status,
+        avatarUrl: business.logoUrl,
+        city: business.city,
+        country: business.country,
+      },
+    };
   } catch (err) {
     if (isPrismaUniqueViolation(err)) {
       return duplicateEmailError();

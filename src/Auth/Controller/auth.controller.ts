@@ -21,6 +21,10 @@ const authCookieOptions: CookieOptions = {
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
+export function setAuthCookie(res: Response, token: string): void {
+  res.cookie(AUTH_COOKIE_NAME, token, authCookieOptions);
+}
+
 export async function sendLoginOtpController(req: Request, res: Response) {
   const { email } = req.body as SendLoginOtpInput;
   const result = await requestLoginOtp(email);
@@ -50,7 +54,7 @@ export async function verifyLoginOtpController(req: Request, res: Response) {
     });
   }
 
-  res.cookie(AUTH_COOKIE_NAME, result.token, authCookieOptions);
+  setAuthCookie(res, result.token);
 
   return res.status(200).json({
     success: true,

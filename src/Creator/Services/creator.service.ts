@@ -45,7 +45,20 @@ export async function createCreatorRegistration(
       },
     ]);
 
-    return { success: true, id: creator.id };
+    return {
+      success: true,
+      id: creator.id,
+      user: {
+        id: creator.id,
+        email: creator.email,
+        role: "creator",
+        name: creator.fullName,
+        status: creator.status,
+        avatarUrl: creator.profilePhotoUrl,
+        city: creator.city,
+        country: creator.country,
+      },
+    };
   } catch (err) {
     if (isPrismaUniqueViolation(err)) {
       return duplicateEmailError();

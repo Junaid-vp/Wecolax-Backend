@@ -108,6 +108,24 @@ export async function requestLoginOtp(email: string): Promise<
   };
 }
 
+export function signAuthToken(payload: {
+  id: string;
+  email: string;
+  role: UserRole;
+}): string {
+  return jwt.sign(
+    {
+      sub: payload.id,
+      email: payload.email,
+      role: payload.role,
+    },
+    env.ACCESS_TOKEN_KEY,
+    {
+      expiresIn: env.ACCESS_TOKEN_EXPIRES_IN as SignOptions["expiresIn"],
+    }
+  );
+}
+
 export async function verifyLoginOtpAndSign(
   email: string,
   otpCode: string,
@@ -139,17 +157,11 @@ export async function verifyLoginOtpAndSign(
       ? accounts.find((acc) => acc.role === preferredRole)
       : accounts[0]) || accounts[0];
 
-  const token = jwt.sign(
-    {
-      sub: selected.id,
-      email: selected.email,
-      role: selected.role,
-    },
-    env.ACCESS_TOKEN_KEY,
-    {
-      expiresIn: env.ACCESS_TOKEN_EXPIRES_IN as SignOptions["expiresIn"],
-    }
-  );
+  const token = signAuthToken({
+    id: selected.id,
+    email: selected.email,
+    role: selected.role,
+  });
 
   return {
     success: true,
