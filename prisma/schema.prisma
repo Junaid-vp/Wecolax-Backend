@@ -24,9 +24,31 @@ enum AvailabilityStatus {
   OPEN_TO_OFFERS
 }
 
+enum BudgetType {
+  FIXED
+  HOURLY
+  NEGOTIABLE
+}
+
+enum RequirementStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  IN_PROGRESS
+  COMPLETED
+  CLOSED
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
 model Business {
   id                  String            @id @default(cuid())
   createdAt           DateTime          @default(now())
+  lastSeenAt          DateTime?
   businessName        String
   tagline             String?
   about               String?
@@ -49,11 +71,14 @@ model Business {
   frequency           ContentFrequency?
   feedback            String?
   status              String            @default("pending")
+  requirements        Requirement[]
+  conversations       Conversation[]
 }
 
 model Creator {
   id                    String             @id @default(cuid())
   createdAt             DateTime           @default(now())
+  lastSeenAt            DateTime?
   fullName              String
   displayName           String?
   headline              String?
@@ -78,6 +103,8 @@ model Creator {
   feedback              String?
   status                String             @default("pending")
   portfolioItems        PortfolioItem[]
+  workRequests          WorkRequest[]
+  conversations         Conversation[]
 }
 
 model PortfolioItem {
@@ -94,4 +121,82 @@ model PortfolioItem {
   isPublic    Boolean  @default(true)
 
   @@index([creatorId])
+}
+
+model Requirement {
+  id              String            @id @default(cuid())
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  businessId      String
+  business        Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  category        String
+  skills          String[]          @default([])
+  deliverables    String
+  budget          String
+  budgetType      BudgetType        @default(FIXED)
+  maxRevisions    Int               @default(2)
+  deadline        DateTime?
+  experienceLevel ExperienceLevel?
+  status          RequirementStatus @default(OPEN)
+  workRequests    WorkRequest[]
+  conversations   Conversation[]
+
+  @@index([businessId])
+  @@index([status, createdAt])
+}
+
+model WorkRequest {
+  id                String        @id @default(cuid())
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  requirementId     String
+  requirement       Requirement   @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  creatorId         String
+  creator           Creator       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  proposalMessage   String
+  proposedPrice     String
+  deliveryTimeline  String
+  revisionsIncluded Int           @default(2)
+  status            RequestStatus @default(PENDING)
+  conversation      Conversation?
+
+  @@unique([requirementId, creatorId])
+  @@index([creatorId])
+}
+
+model Conversation {
+  id            String        @id @default(cuid())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  lastMessageAt DateTime      @default(now())
+  requirementId String
+  requirement   Requirement   @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  workRequestId String        @unique
+  workRequest   WorkRequest   @relation(fields: [workRequestId], references: [id], onDelete: Cascade)
+  businessId    String
+  business      Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  creatorId     String
+  creator       Creator       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  status        RequestStatus @default(PENDING)
+  messages      Message[]
+
+  @@index([businessId, lastMessageAt])
+  @@index([creatorId, lastMessageAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderRole     String
+  senderId       String
+  content        String
+  attachmentUrl  String?
+  attachmentType String?
+  readAt         DateTime?
+
+  @@index([conversationId, createdAt])
 }

@@ -1,3 +1,4 @@
+import { createServer } from "http";
 import express, { type Application } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -13,8 +14,12 @@ import communityRoutes from "./src/Shared/Routes/community.routes.js";
 import authRoutes from "./src/Auth/Routes/auth.routes.js";
 import businessRoutes from "./src/Business/Routes/business.routes.js";
 import creatorRoutes from "./src/Creator/Routes/creator.routes.js";
+import requirementRoutes from "./src/Requirement/Routes/requirement.routes.js";
+import chatRoutes from "./src/Chat/Routes/chat.routes.js";
+import { initSocketServer } from "./src/Chat/Socket/socketHandler.js";
 
 const app: Application = express();
+const httpServer = createServer(app);
 
 if (env.TRUST_PROXY !== "0") {
   app.set("trust proxy", env.TRUST_PROXY === "true" ? true : Number(env.TRUST_PROXY) || 1);
@@ -65,11 +70,15 @@ app.use("/api/otp", otpRoutes);
 app.use("/api/community", communityRoutes);
 app.use("/api/business", businessRoutes);
 app.use("/api/creator", creatorRoutes);
+app.use("/api/requirements", requirementRoutes);
+app.use("/api/chat", chatRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const server = app.listen(env.PORT, async () => {
+initSocketServer(httpServer);
+
+httpServer.listen(env.PORT, async () => {
   logger.info({ port: env.PORT, allowedOrigins: env.allowedOrigins }, "Wecolax-Backend listening");
   await startRedisServer();
   try {
@@ -81,7 +90,7 @@ const server = app.listen(env.PORT, async () => {
 
 async function shutdown(signal: string) {
   logger.info({ signal }, "Shutting down server gracefully");
-  server.close(async () => {
+  httpServer.close(async () => {
     await Promise.allSettled([disconnectRedis(), disconnectDatabase()]);
     process.exit(0);
   });
