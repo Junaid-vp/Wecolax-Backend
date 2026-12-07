@@ -61,3 +61,23 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     });
   }
 }
+
+export function requireRole(role: UserRole) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.auth) {
+      return res.status(401).json({
+        success: false,
+        error: "Unauthorized. Please log in first.",
+      });
+    }
+
+    if (req.auth.role !== role) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden. You do not have access to this workspace.",
+      });
+    }
+
+    return next();
+  };
+}

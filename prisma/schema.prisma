@@ -18,16 +18,28 @@ enum ExperienceLevel {
   PROFESSIONAL
 }
 
+enum AvailabilityStatus {
+  AVAILABLE
+  BUSY
+  OPEN_TO_OFFERS
+}
+
 model Business {
   id                  String            @id @default(cuid())
   createdAt           DateTime          @default(now())
   businessName        String
+  tagline             String?
+  about               String?
+  businessType        String?
+  contactName         String?
   category            String[]
   categoryOther       String?
   country             String            @default("")
   state               String            @default("")
   city                String
   instagramOrWebsite  String
+  websiteUrl          String?
+  linkedinUrl         String?
   contentNeeded       String[]
   contentNeededOther  String?
   whatsapp            String
@@ -40,22 +52,46 @@ model Business {
 }
 
 model Creator {
-  id                    String           @id @default(cuid())
-  createdAt             DateTime         @default(now())
+  id                    String             @id @default(cuid())
+  createdAt             DateTime           @default(now())
   fullName              String
-  country               String           @default("")
-  state                 String           @default("")
+  displayName           String?
+  headline              String?
+  about                 String?
+  country               String             @default("")
+  state                 String             @default("")
   city                  String
   instagramOrPortfolio  String
   createsContent        String[]
   createsContentOther   String?
+  skills                String[]           @default([])
   startingPrice         String
   whatsapp              String
-  email                 String           @unique
+  email                 String             @unique
   profilePhotoUrl       String?
   portfolioLink         String?
+  websiteUrl            String?
+  linkedinUrl           String?
   languages             String[]
   experienceLevel       ExperienceLevel?
+  availability          AvailabilityStatus @default(AVAILABLE)
   feedback              String?
-  status                String           @default("pending")
+  status                String             @default("pending")
+  portfolioItems        PortfolioItem[]
+}
+
+model PortfolioItem {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  creatorId   String
+  creator     Creator  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  category    String
+  imageUrl    String?
+  projectUrl  String?
+  isPublic    Boolean  @default(true)
+
+  @@index([creatorId])
 }
