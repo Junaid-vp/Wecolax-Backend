@@ -61,6 +61,21 @@ export async function updateBusinessRequirement(
   if (!existing) return { status: "not_found" as const };
   if (existing.businessId !== businessId) return { status: "forbidden" as const };
 
+  const activeAgreement = await prisma.agreement.findFirst({
+    where: {
+      requirementId,
+      status: { in: ["PAYMENT_SECURED", "ACTIVE", "COMPLETED", "DISPUTED"] },
+    },
+    select: { id: true, status: true },
+  });
+  if (activeAgreement) {
+    return {
+      status: "conflict" as const,
+      error:
+        "Cannot edit this requirement because an agreement is already funded or active.",
+    };
+  }
+
   const updated = await prisma.requirement.update({
     where: { id: requirementId },
     data: {

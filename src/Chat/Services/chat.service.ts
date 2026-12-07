@@ -28,9 +28,11 @@ export async function listUserConversations(userId: string, role: UserRole) {
           id: true,
           title: true,
           category: true,
+          deliverables: true,
           budget: true,
           budgetType: true,
           maxRevisions: true,
+          deadline: true,
           status: true,
         },
       },
@@ -70,6 +72,27 @@ export async function listUserConversations(userId: string, role: UserRole) {
       messages: {
         orderBy: { createdAt: "desc" },
         take: 1,
+      },
+      agreements: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          id: true,
+          status: true,
+          agreedAmountPaise: true,
+          revisionsIncluded: true,
+          deadline: true,
+          payment: { select: { status: true, amountPaise: true, provider: true } },
+          project: {
+            select: {
+              id: true,
+              status: true,
+              revisionsUsed: true,
+              revisionsIncluded: true,
+              currentVersion: true,
+            },
+          },
+        },
       },
       _count: {
         select: {
@@ -125,6 +148,7 @@ export async function listUserConversations(userId: string, role: UserRole) {
                 lastSeenAt: conv.business.lastSeenAt,
               },
         lastMessage: conv.messages[0] || null,
+        latestAgreement: conv.agreements[0] || null,
         unreadCount: conv._count.messages,
       };
     })
@@ -148,10 +172,42 @@ export async function getConversationMessages(
           budget: true,
           budgetType: true,
           maxRevisions: true,
+          deadline: true,
           status: true,
         },
       },
       workRequest: true,
+      agreements: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        include: {
+          payment: {
+            select: {
+              id: true,
+              status: true,
+              provider: true,
+              amountPaise: true,
+              currency: true,
+              paidAt: true,
+              clearanceEndsAt: true,
+              releasedAt: true,
+              refundedAt: true,
+            },
+          },
+          project: {
+            select: {
+              id: true,
+              status: true,
+              deadline: true,
+              revisionsIncluded: true,
+              revisionsUsed: true,
+              currentVersion: true,
+              reviewDueAt: true,
+              completedAt: true,
+            },
+          },
+        },
+      },
       messages: {
         orderBy: { createdAt: "asc" },
         take: 100,

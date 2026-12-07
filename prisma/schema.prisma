@@ -45,6 +45,55 @@ enum RequestStatus {
   REJECTED
 }
 
+enum MessageType {
+  TEXT
+  SYSTEM_AGREEMENT
+  SYSTEM_PAYMENT
+  SYSTEM_PROJECT
+  SYSTEM_DELIVERY
+  SYSTEM_REVISION
+  SYSTEM_DISPUTE
+}
+
+enum AgreementStatus {
+  BRAND_APPROVED
+  PAYMENT_SECURED
+  ACTIVE
+  CANCELLED
+  COMPLETED
+  DISPUTED
+}
+
+enum PaymentStatus {
+  PENDING
+  ORDER_CREATED
+  SECURED
+  RELEASE_PENDING
+  RELEASED
+  REFUND_PENDING
+  REFUNDED
+  FAILED
+  DISPUTED
+}
+
+enum ProjectStatus {
+  IN_PROGRESS
+  SUBMITTED_FOR_REVIEW
+  REVISION_REQUESTED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED_REFUND_BRAND
+  RESOLVED_RELEASE_CREATOR
+  RESOLVED_SPLIT
+  CLOSED
+}
+
 model Business {
   id                  String            @id @default(cuid())
   createdAt           DateTime          @default(now())
@@ -73,6 +122,9 @@ model Business {
   status              String            @default("pending")
   requirements        Requirement[]
   conversations       Conversation[]
+  agreements          Agreement[]
+  payments            EscrowPayment[]
+  projects            Project[]
 }
 
 model Creator {
@@ -105,6 +157,9 @@ model Creator {
   portfolioItems        PortfolioItem[]
   workRequests          WorkRequest[]
   conversations         Conversation[]
+  agreements            Agreement[]
+  payments              EscrowPayment[]
+  projects              Project[]
 }
 
 model PortfolioItem {
@@ -142,6 +197,8 @@ model Requirement {
   status          RequirementStatus @default(OPEN)
   workRequests    WorkRequest[]
   conversations   Conversation[]
+  agreements      Agreement[]
+  projects        Project[]
 
   @@index([businessId])
   @@index([status, createdAt])
@@ -161,6 +218,7 @@ model WorkRequest {
   revisionsIncluded Int           @default(2)
   status            RequestStatus @default(PENDING)
   conversation      Conversation?
+  agreements        Agreement[]
 
   @@unique([requirementId, creatorId])
   @@index([creatorId])
@@ -181,6 +239,9 @@ model Conversation {
   creator       Creator       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
   status        RequestStatus @default(PENDING)
   messages      Message[]
+  agreements    Agreement[]
+  project       Project?
+  disputes      Dispute[]
 
   @@index([businessId, lastMessageAt])
   @@index([creatorId, lastMessageAt])
@@ -193,10 +254,181 @@ model Message {
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   senderRole     String
   senderId       String
+  type           MessageType  @default(TEXT)
   content        String
   attachmentUrl  String?
   attachmentType String?
+  metadata       Json?
   readAt         DateTime?
 
   @@index([conversationId, createdAt])
+}
+
+model Agreement {
+  id                 String          @id @default(cuid())
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  version            Int             @default(1)
+  conversationId     String
+  conversation       Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  requirementId      String
+  requirement        Requirement     @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  workRequestId      String
+  workRequest        WorkRequest     @relation(fields: [workRequestId], references: [id], onDelete: Cascade)
+  businessId         String
+  business           Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  creatorId          String
+  creator            Creator         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title              String
+  deliverables       String
+  acceptanceCriteria String?
+  agreedAmountPaise  Int
+  currency           String          @default("INR")
+  platformFeePaise   Int             @default(0)
+  creatorPayoutPaise Int
+  revisionsIncluded  Int             @default(2)
+  deadline           DateTime
+  reviewWindowDays   Int             @default(5)
+  termsVersion       String
+  brandTermsHash     String
+  brandAcceptedAt    DateTime
+  brandIp            String?
+  brandUserAgent     String?
+  creatorTermsHash   String?
+  creatorAcceptedAt  DateTime?
+  creatorIp          String?
+  creatorUserAgent   String?
+  status             AgreementStatus @default(BRAND_APPROVED)
+  cancelledReason    String?
+  cancelledAt        DateTime?
+  payment            EscrowPayment?
+  project            Project?
+  disputes           Dispute[]
+
+  @@index([conversationId, createdAt])
+  @@index([requirementId, status])
+  @@index([businessId])
+  @@index([creatorId])
+}
+
+model EscrowPayment {
+  id                String        @id @default(cuid())
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  agreementId       String        @unique
+  agreement         Agreement     @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  businessId        String
+  business          Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  creatorId         String
+  creator           Creator       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  amountPaise       Int
+  currency          String        @default("INR")
+  provider          String        @default("RAZORPAY")
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  razorpaySignature String?
+  webhookVerifiedAt DateTime?
+  status            PaymentStatus @default(PENDING)
+  paidAt            DateTime?
+  clearanceEndsAt   DateTime?
+  releasedAt        DateTime?
+  refundedAt        DateTime?
+  providerRaw       Json?
+
+  @@index([businessId])
+  @@index([creatorId])
+}
+
+model Project {
+  id                String            @id @default(cuid())
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  agreementId       String            @unique
+  agreement         Agreement         @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  conversationId    String            @unique
+  conversation      Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  requirementId     String
+  requirement       Requirement       @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  businessId        String
+  business          Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  creatorId         String
+  creator           Creator           @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  status            ProjectStatus     @default(IN_PROGRESS)
+  deadline          DateTime
+  revisionsIncluded Int
+  revisionsUsed     Int               @default(0)
+  currentVersion    Int               @default(0)
+  reviewDueAt       DateTime?
+  startedAt         DateTime          @default(now())
+  completedAt       DateTime?
+  deliverables      Deliverable[]
+  revisions         RevisionRequest[]
+  disputes          Dispute[]
+
+  @@index([businessId, updatedAt])
+  @@index([creatorId, updatedAt])
+}
+
+model Deliverable {
+  id                   String            @id @default(cuid())
+  createdAt            DateTime          @default(now())
+  projectId            String
+  project              Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submittedByCreatorId String
+  version              Int
+  deliveryNote         String
+  vaultFiles           Json              @default("[]")
+  encryptedLinks       String?
+  linkDomains          Json              @default("[]")
+  reviewTokenHash      String?
+  reviewExpiresAt      DateTime?
+  firstViewedAt        DateTime?
+  isFinalApproved      Boolean           @default(false)
+  approvedByBusinessId String?
+  approvedAt           DateTime?
+  approvedIp           String?
+  approvedUserAgent    String?
+  approvalProofHash    String?
+  revisionRequests     RevisionRequest[]
+
+  @@unique([projectId, version])
+  @@index([projectId, createdAt])
+}
+
+model RevisionRequest {
+  id                    String      @id @default(cuid())
+  createdAt             DateTime    @default(now())
+  projectId             String
+  project               Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deliverableId         String
+  deliverable           Deliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+  requestedByBusinessId String
+  revisionNumber        Int
+  instructions          String
+  previousDeadline      DateTime
+  extendedDeadline      DateTime
+
+  @@index([projectId, createdAt])
+}
+
+model Dispute {
+  id             String        @id @default(cuid())
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  projectId      String
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  agreementId    String
+  agreement      Agreement     @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  raisedByRole   String
+  raisedById     String
+  reason         String
+  evidenceNotes  String
+  status         DisputeStatus @default(OPEN)
+  resolutionNote String?
+  resolvedAt     DateTime?
+
+  @@index([projectId])
+  @@index([status])
 }

@@ -20,6 +20,12 @@ const envSchema = z.object({
   GOOGLE_SHEET_ID: z.string().optional().default(""),
   ACCESS_TOKEN_KEY: z.string().min(16, "ACCESS_TOKEN_KEY must be at least 16 characters"),
   ACCESS_TOKEN_EXPIRES_IN: z.string().default("7d"),
+  PAYMENT_MODE: z.enum(["razorpay", "demo"]).optional(),
+  RAZORPAY_KEY_ID: z.string().optional().default(""),
+  RAZORPAY_KEY_SECRET: z.string().optional().default(""),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(""),
+  VAULT_ENCRYPTION_KEY: z.string().optional().default(""),
+  ADMIN_API_SECRET: z.string().optional().default(""),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -29,8 +35,15 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+const hasRazorpayKeys = Boolean(
+  parsed.data.RAZORPAY_KEY_ID && parsed.data.RAZORPAY_KEY_SECRET
+);
+const resolvedPaymentMode: "razorpay" | "demo" =
+  parsed.data.PAYMENT_MODE ?? (hasRazorpayKeys ? "razorpay" : "demo");
+
 export const env = {
   ...parsed.data,
+  PAYMENT_MODE: resolvedPaymentMode,
   allowedOrigins: parsed.data.FRONTEND_URL.split(",")
     .map((url) => url.trim().replace(/\/$/, ""))
     .filter(Boolean),

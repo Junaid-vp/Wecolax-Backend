@@ -42,6 +42,9 @@ export async function updateRequirementController(req: Request, res: Response) {
   if (result.status === "forbidden") {
     return res.status(403).json({ success: false, error: "Forbidden." });
   }
+  if (result.status === "conflict") {
+    return res.status(409).json({ success: false, error: result.error });
+  }
 
   return res.status(200).json({
     success: true,

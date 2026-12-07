@@ -203,3 +203,37 @@ export async function sendLoginOtpEmail(
     `
   );
 }
+
+export async function sendDeliveryApprovalReceiptEmail(input: {
+  email: string;
+  businessName: string;
+  projectTitle: string;
+  creatorName: string;
+  version: number;
+  amountLabel: string;
+  approvedAtIso: string;
+  proofHash: string;
+}): Promise<{ success: boolean; error?: string }> {
+  return sendEmail(
+    input.email,
+    `Approval Receipt — ${input.projectTitle} (v${input.version})`,
+    "Delivery Approved & Unlocked",
+    `
+      <p style="color:#ffffff;font-size:16px;margin:0 0 16px 0;">
+        Hi <strong>${escapeHtml(input.businessName)}</strong>,
+      </p>
+      <p>
+        This email confirms you explicitly approved deliverable <strong>v${input.version}</strong> for
+        <strong>${escapeHtml(input.projectTitle)}</strong> by <strong>${escapeHtml(input.creatorName)}</strong>.
+      </p>
+      <div style="background-color:#111111;border:1px solid #2b2b2b;border-radius:12px;padding:18px;margin:20px 0;color:#d4d4d4;font-size:14px;line-height:1.7;">
+        <div><strong>Amount Released Queue:</strong> ${escapeHtml(input.amountLabel)}</div>
+        <div><strong>Approved At (UTC):</strong> ${escapeHtml(input.approvedAtIso)}</div>
+        <div><strong>Verification Proof (SHA-256):</strong> <code style="color:#ffffff;word-break:break-all;">${escapeHtml(input.proofHash)}</code></div>
+      </div>
+      <p style="font-size:14px;color:#888888;">
+        Original high-resolution deliverable links and vault downloads are now unlocked in your WeColax workspace.
+      </p>
+    `
+  );
+}

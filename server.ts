@@ -16,6 +16,13 @@ import businessRoutes from "./src/Business/Routes/business.routes.js";
 import creatorRoutes from "./src/Creator/Routes/creator.routes.js";
 import requirementRoutes from "./src/Requirement/Routes/requirement.routes.js";
 import chatRoutes from "./src/Chat/Routes/chat.routes.js";
+import {
+  adminDisputeRouter,
+  agreementRouter,
+  paymentRouter,
+  projectRouter,
+} from "./src/Project/Routes/project.routes.js";
+import { razorpayWebhookController } from "./src/Project/Controller/project.controller.js";
 import { initSocketServer } from "./src/Chat/Socket/socketHandler.js";
 
 const app: Application = express();
@@ -26,7 +33,11 @@ if (env.TRUST_PROXY !== "0") {
 }
 
 app.use(pinoHttp({ logger }));
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 app.use(
   cors({
     origin(origin, callback) {
@@ -40,6 +51,12 @@ app.use(
     },
     credentials: true,
   })
+);
+// Raw-body Razorpay webhook route must be mounted before express.json() for HMAC verification
+app.post(
+  "/api/payments/razorpay/webhook",
+  express.raw({ type: "application/json" }),
+  razorpayWebhookController
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
@@ -72,6 +89,10 @@ app.use("/api/business", businessRoutes);
 app.use("/api/creator", creatorRoutes);
 app.use("/api/requirements", requirementRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/api/agreements", agreementRouter);
+app.use("/api/payments", paymentRouter);
+app.use("/api/projects", projectRouter);
+app.use("/api/admin/disputes", adminDisputeRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
