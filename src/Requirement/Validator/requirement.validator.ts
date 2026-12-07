@@ -26,7 +26,7 @@ export const createWorkRequestSchema = z.object({
   proposalMessage: z
     .string()
     .trim()
-    .min(10, "Please write a brief message explaining how you can help")
+    .min(2, "Please write a brief message")
     .max(2000),
   proposedPrice: z.string().trim().min(1, "Proposed price is required").max(100),
   deliveryTimeline: z.string().trim().min(1, "Estimated timeline is required").max(100),
