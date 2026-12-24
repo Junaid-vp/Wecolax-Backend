@@ -3,6 +3,7 @@ import {
   createProjectReview,
   discoverProfessionals,
   getCreatorRatingStats,
+  getCreatorWorkInvites,
   inviteCreatorToRequirement,
 } from "../Services/review.service.js";
 import type {
@@ -90,4 +91,9 @@ export async function inviteCreatorController(req: Request, res: Response) {
     message: "Invitation sent to creator!",
     data: result.invite,
   });
+}
+
+export async function getMyWorkInvitesController(req: Request, res: Response) {
+  const invites = await getCreatorWorkInvites(req.auth!.sub);
+  return res.status(200).json({ success: true, data: invites });
 }

@@ -5,6 +5,7 @@ import {
   createProjectReviewController,
   discoverProfessionalsController,
   getCreatorReviewsController,
+  getMyWorkInvitesController,
   inviteCreatorController,
 } from "../Controller/review.controller.js";
 import {
@@ -34,4 +35,10 @@ professionalsRouter.post(
   requireRole("business"),
   validate(inviteCreatorSchema),
   inviteCreatorController
+);
+professionalsRouter.get(
+  "/my-invites",
+  requireAuth,
+  requireRole("creator"),
+  getMyWorkInvitesController
 );

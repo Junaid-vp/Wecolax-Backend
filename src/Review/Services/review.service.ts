@@ -338,3 +338,51 @@ export async function inviteCreatorToRequirement(
     throw err;
   }
 }
+
+export async function getCreatorWorkInvites(creatorId: string) {
+  const invites = await prisma.workInvite.findMany({
+    where: {
+      creatorId,
+      requirement: {
+        status: "OPEN",
+        workRequests: {
+          none: { creatorId },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+    include: {
+      business: {
+        select: {
+          id: true,
+          businessName: true,
+          logoUrl: true,
+          city: true,
+          country: true,
+        },
+      },
+      requirement: {
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          category: true,
+          deliverables: true,
+          budget: true,
+          budgetType: true,
+          maxRevisions: true,
+          deadline: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  return invites.map((inv) => ({
+    id: inv.id,
+    createdAt: inv.createdAt.toISOString(),
+    message: inv.message,
+    business: inv.business,
+    requirement: inv.requirement,
+  }));
+}
