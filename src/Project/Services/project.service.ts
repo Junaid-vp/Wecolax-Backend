@@ -675,8 +675,14 @@ export async function raiseProjectDispute(
     return { status: "bad_request" as const, error: "Cancelled projects cannot be disputed." };
   }
 
-  // Allow post-approval dispute ONLY within the 48h clearance window (e.g. broken/revoked external link)
+  // Allow post-approval dispute ONLY for Business within the 48h clearance window (e.g. broken/revoked external link)
   if (project.status === "COMPLETED") {
+    if (role !== "business") {
+      return {
+        status: "bad_request" as const,
+        error: "Completed projects cannot be disputed by the creator after approval.",
+      };
+    }
     const payment = project.agreement.payment;
     const withinClearance = Boolean(
       payment &&
