@@ -934,7 +934,11 @@ export async function releaseClearedProjectPayout(
       error: "Payout release is only available on approved projects awaiting clearance.",
     };
   }
-  if (payment.clearanceEndsAt && payment.clearanceEndsAt.getTime() > Date.now()) {
+  if (
+    role === "creator" &&
+    payment.clearanceEndsAt &&
+    payment.clearanceEndsAt.getTime() > Date.now()
+  ) {
     return {
       status: "bad_request" as const,
       error: `48-hour post-approval clearance window ends on ${payment.clearanceEndsAt.toLocaleString("en-IN")}.`,
@@ -956,14 +960,18 @@ export async function releaseClearedProjectPayout(
   const msg = await prisma.$transaction((tx) =>
     createSystemMessageTx(tx, {
       conversationId: project.conversationId,
-      senderRole: "system",
-      senderId: project.creatorId,
+      senderRole: role,
+      senderId: userId,
       type: "SYSTEM_PAYMENT",
-      content: `Payout released (${formatInrFromPaise(payment.amountPaise)}) to creator's linked payout account.`,
+      content:
+        role === "business"
+          ? `Business confirmed files received & released payout early (${formatInrFromPaise(payment.amountPaise)}) to creator's bank account.`
+          : `Payout released (${formatInrFromPaise(payment.amountPaise)}) to creator's linked payout account.`,
       metadata: {
         event: "PAYOUT_RELEASED",
         projectId: project.id,
         paymentId: payment.id,
+        releasedByRole: role,
       } satisfies Prisma.InputJsonValue,
     })
   );
