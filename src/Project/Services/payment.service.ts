@@ -7,6 +7,7 @@ import { redis } from "../../Shared/Lib/redis.js";
 import { logger } from "../../Shared/Utils/logger.js";
 import { formatInrFromPaise } from "../Constants/terms.js";
 import { broadcastConversationEvent, createSystemMessageTx } from "../Utils/systemEvents.js";
+import { holdRouteTransferForPayment } from "./routePayout.service.js";
 
 let razorpayInstance: Razorpay | null = null;
 
@@ -137,6 +138,11 @@ async function markAgreementSecuredTx(params: {
     return { agreement: updatedAgreement, payment, message };
   });
 
+  await holdRouteTransferForPayment(txResult.payment.id);
+  const latestPayment =
+    (await prisma.escrowPayment.findUnique({ where: { id: txResult.payment.id } })) ??
+    txResult.payment;
+
   broadcastConversationEvent(
     agreement.conversationId,
     agreement.businessId,
@@ -151,7 +157,7 @@ async function markAgreementSecuredTx(params: {
     "payment:updated",
     {
       conversationId: agreement.conversationId,
-      payment: txResult.payment,
+      payment: latestPayment,
     }
   );
   broadcastConversationEvent(
@@ -167,8 +173,8 @@ async function markAgreementSecuredTx(params: {
 
   return {
     status: "ok" as const,
-    agreement: txResult.agreement,
-    payment: txResult.payment,
+    agreement: { ...txResult.agreement, payment: latestPayment },
+    payment: latestPayment,
   };
 }
 

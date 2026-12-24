@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { env } from "../../Shared/Config/env.js";
 import { prisma } from "../../Shared/Lib/prisma.js";
 import type { UserRole } from "../../Shared/Middleware/requireAuth.js";
 import {
@@ -8,6 +9,10 @@ import {
   formatInrFromPaise,
 } from "../Constants/terms.js";
 import { broadcastConversationEvent, createSystemMessageTx } from "../Utils/systemEvents.js";
+import {
+  holdRouteTransferForPayment,
+  refundRazorpayPayment,
+} from "./routePayout.service.js";
 import type { CreateAgreementInput } from "../Validator/project.validator.js";
 
 export interface RequestAuditMeta {
@@ -310,6 +315,14 @@ export async function cancelAgreement(
     };
   });
 
+  if (hasSecuredPayment && agreement.payment) {
+    await refundRazorpayPayment(agreement.payment.id, reason);
+  }
+
+  const latestPayment = agreement.payment
+    ? await prisma.escrowPayment.findUnique({ where: { id: agreement.payment.id } })
+    : null;
+
   broadcastConversationEvent(
     agreement.conversationId,
     agreement.businessId,
@@ -324,10 +337,10 @@ export async function cancelAgreement(
     "agreement:updated",
     {
       conversationId: agreement.conversationId,
-      agreement: txResult.agreement,
+      agreement: { ...txResult.agreement, payment: latestPayment },
     }
   );
-  if (txResult.payment) {
+  if (latestPayment) {
     broadcastConversationEvent(
       agreement.conversationId,
       agreement.businessId,
@@ -335,12 +348,15 @@ export async function cancelAgreement(
       "payment:updated",
       {
         conversationId: agreement.conversationId,
-        payment: txResult.payment,
+        payment: latestPayment,
       }
     );
   }
 
-  return { status: "ok" as const, agreement: txResult.agreement };
+  return {
+    status: "ok" as const,
+    agreement: { ...txResult.agreement, payment: latestPayment },
+  };
 }
 
 export async function creatorAcceptAgreement(
@@ -350,7 +366,11 @@ export async function creatorAcceptAgreement(
 ) {
   const agreement = await prisma.agreement.findUnique({
     where: { id: agreementId },
-    include: { payment: true, project: true },
+    include: {
+      payment: true,
+      project: true,
+      creator: { select: { id: true, razorpayAccountId: true, payoutStatus: true } },
+    },
   });
 
   if (!agreement) return { status: "not_found" as const };
@@ -372,6 +392,22 @@ export async function creatorAcceptAgreement(
       error:
         "Payment Secured must be completed by the business before you can run /work-start.",
     };
+  }
+
+  if (
+    env.PAYMENT_MODE === "razorpay" &&
+    (!agreement.creator.razorpayAccountId ||
+      agreement.creator.payoutStatus === "NOT_CONFIGURED")
+  ) {
+    return {
+      status: "bad_request" as const,
+      error:
+        "Please add your Bank Account & PAN in Creator Profile → Payout Details before starting a funded project.",
+    };
+  }
+
+  if (agreement.payment && !agreement.payment.razorpayTransferId) {
+    await holdRouteTransferForPayment(agreement.payment.id);
   }
 
   const now = new Date();

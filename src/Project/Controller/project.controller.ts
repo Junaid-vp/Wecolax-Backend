@@ -21,11 +21,16 @@ import {
   listDisputesForAdmin,
   listUserProjects,
   raiseProjectDispute,
+  releaseClearedProjectPayout,
   renewDeliverableReviewWindow,
   requestProjectRevision,
   resolveDisputeForAdmin,
   submitProjectDeliverable,
 } from "../Services/project.service.js";
+import {
+  getCreatorPayoutSummary,
+  setupCreatorPayoutAccount,
+} from "../Services/routePayout.service.js";
 import {
   authorizeVaultMediaStream,
   cleanupUploadedVaultFiles,
@@ -36,6 +41,7 @@ import {
   type ApproveProjectInput,
   type CancelAgreementInput,
   type CreateAgreementInput,
+  type CreatorPayoutSetupInput,
   type RaiseDisputeInput,
   type RequestRevisionInput,
   type ResolveDisputeInput,
@@ -558,5 +564,53 @@ export async function adminResolveDisputeController(req: Request, res: Response)
     success: true,
     message: "Dispute resolved.",
     data: result.dispute,
+  });
+}
+
+export async function getCreatorPayoutController(req: Request, res: Response) {
+  const payout = await getCreatorPayoutSummary(req.auth!.sub);
+  if (!payout) {
+    return res.status(404).json({ success: false, error: "Creator not found." });
+  }
+  return res.status(200).json({ success: true, data: payout });
+}
+
+export async function setupCreatorPayoutController(req: Request, res: Response) {
+  const result = await setupCreatorPayoutAccount(
+    req.auth!.sub,
+    req.body as CreatorPayoutSetupInput
+  );
+  if (result.status === "not_found") {
+    return res.status(404).json({ success: false, error: "Creator not found." });
+  }
+  if (result.status === "provider_error") {
+    return res.status(502).json({ success: false, error: result.error });
+  }
+  return res.status(200).json({
+    success: true,
+    message: "Payout bank account & Razorpay Route profile saved!",
+    data: result.payout,
+  });
+}
+
+export async function releaseProjectPayoutController(req: Request, res: Response) {
+  const result = await releaseClearedProjectPayout(
+    req.auth!.sub,
+    req.auth!.role,
+    String(req.params.id)
+  );
+  if (result.status === "not_found") {
+    return res.status(404).json({ success: false, error: "Project not found." });
+  }
+  if (result.status === "forbidden") {
+    return res.status(403).json({ success: false, error: "Forbidden." });
+  }
+  if (result.status === "bad_request") {
+    return res.status(400).json({ success: false, error: result.error });
+  }
+  return res.status(200).json({
+    success: true,
+    message: "Payout released to creator's bank account!",
+    data: result.payment,
   });
 }

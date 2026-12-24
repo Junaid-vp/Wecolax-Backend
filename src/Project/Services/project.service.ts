@@ -6,6 +6,10 @@ import { dispatchBackgroundTasks } from "../../Shared/Utils/registration.js";
 import { computeApprovalProofHash, formatInrFromPaise } from "../Constants/terms.js";
 import { broadcastConversationEvent, createSystemMessageTx } from "../Utils/systemEvents.js";
 import {
+  refundRazorpayPayment,
+  releaseRouteTransferForPayment,
+} from "./routePayout.service.js";
+import {
   encryptVaultPayload,
   signReviewToken,
   validateSafeExternalHttpsUrl,
@@ -873,6 +877,17 @@ export async function resolveDisputeForAdmin(
     return { resolved, message };
   });
 
+  if (dispute.agreement.payment) {
+    if (input.status === "RESOLVED_REFUND_BRAND") {
+      await refundRazorpayPayment(
+        dispute.agreement.payment.id,
+        input.resolutionNote
+      );
+    } else if (input.status === "RESOLVED_RELEASE_CREATOR") {
+      await releaseRouteTransferForPayment(dispute.agreement.payment.id);
+    }
+  }
+
   broadcastConversationEvent(
     dispute.conversationId,
     dispute.project.businessId,
@@ -892,4 +907,94 @@ export async function resolveDisputeForAdmin(
   );
 
   return { status: "ok" as const, dispute: txResult.resolved };
+}
+
+export async function releaseClearedProjectPayout(
+  userId: string,
+  role: UserRole,
+  projectId: string
+) {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: { agreement: { include: { payment: true } } },
+  });
+
+  if (!project) return { status: "not_found" as const };
+  if (!isProjectParticipant(project, userId, role)) {
+    return { status: "forbidden" as const };
+  }
+  const payment = project.agreement.payment;
+  if (!payment) return { status: "not_found" as const };
+  if (payment.status === "RELEASED") {
+    return { status: "ok" as const, payment };
+  }
+  if (project.status !== "COMPLETED" || payment.status !== "RELEASE_PENDING") {
+    return {
+      status: "bad_request" as const,
+      error: "Payout release is only available on approved projects awaiting clearance.",
+    };
+  }
+  if (payment.clearanceEndsAt && payment.clearanceEndsAt.getTime() > Date.now()) {
+    return {
+      status: "bad_request" as const,
+      error: `48-hour post-approval clearance window ends on ${payment.clearanceEndsAt.toLocaleString("en-IN")}.`,
+    };
+  }
+
+  const releaseRes = await releaseRouteTransferForPayment(payment.id);
+  if (!releaseRes.ok) {
+    return {
+      status: "bad_request" as const,
+      error: releaseRes.error || "Failed to release Razorpay Route payout.",
+    };
+  }
+
+  const updatedPayment = await prisma.escrowPayment.findUnique({
+    where: { id: payment.id },
+  });
+
+  const msg = await prisma.$transaction((tx) =>
+    createSystemMessageTx(tx, {
+      conversationId: project.conversationId,
+      senderRole: "system",
+      senderId: project.creatorId,
+      type: "SYSTEM_PAYMENT",
+      content: `Payout released (${formatInrFromPaise(payment.amountPaise)}) to creator's linked payout account.`,
+      metadata: {
+        event: "PAYOUT_RELEASED",
+        projectId: project.id,
+        paymentId: payment.id,
+      } satisfies Prisma.InputJsonValue,
+    })
+  );
+
+  broadcastConversationEvent(
+    project.conversationId,
+    project.businessId,
+    project.creatorId,
+    "message:new",
+    msg
+  );
+  broadcastConversationEvent(
+    project.conversationId,
+    project.businessId,
+    project.creatorId,
+    "payment:updated",
+    {
+      conversationId: project.conversationId,
+      payment: updatedPayment,
+    }
+  );
+  broadcastConversationEvent(
+    project.conversationId,
+    project.businessId,
+    project.creatorId,
+    "project:updated",
+    {
+      conversationId: project.conversationId,
+      projectId: project.id,
+    }
+  );
+
+  return { status: "ok" as const, payment: updatedPayment };
 }

@@ -12,14 +12,17 @@ import {
   createPaymentOrderController,
   creatorAcceptAgreementController,
   getConversationAgreementController,
+  getCreatorPayoutController,
   getProjectController,
   getTermsController,
   listProjectsController,
   openReviewViewerController,
   raiseDisputeController,
+  releaseProjectPayoutController,
   renewReviewLinkController,
   requestRevisionController,
   requireAdminSecret,
+  setupCreatorPayoutController,
   streamVaultMediaController,
   submitDeliverableController,
   verifyRazorpayPaymentController,
@@ -31,6 +34,7 @@ import {
   createAgreementSchema,
   createPaymentOrderSchema,
   creatorAcceptAgreementSchema,
+  creatorPayoutSetupSchema,
   demoCompletePaymentSchema,
   raiseDisputeSchema,
   requestRevisionSchema,
@@ -103,6 +107,19 @@ paymentRouter.post(
   validate(demoCompletePaymentSchema),
   completeDemoPaymentController
 );
+paymentRouter.get(
+  "/creator-payout",
+  requireAuth,
+  requireRole("creator"),
+  getCreatorPayoutController
+);
+paymentRouter.post(
+  "/creator-payout",
+  requireAuth,
+  requireRole("creator"),
+  validate(creatorPayoutSetupSchema),
+  setupCreatorPayoutController
+);
 
 export const projectRouter = Router();
 projectRouter.get("/terms", requireAuth, getTermsController);
@@ -139,6 +156,11 @@ projectRouter.post(
   requireRole("business"),
   validate(approveProjectSchema),
   approveProjectController
+);
+projectRouter.post(
+  "/:id/release-payout",
+  requireAuth,
+  releaseProjectPayoutController
 );
 projectRouter.post(
   "/:id/dispute",
