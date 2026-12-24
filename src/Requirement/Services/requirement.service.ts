@@ -148,12 +148,21 @@ export async function discoverRequirements(
           conversation: { select: { id: true } },
         },
       },
+      workInvites: {
+        where: { creatorId },
+        select: {
+          id: true,
+          message: true,
+          createdAt: true,
+        },
+      },
       _count: { select: { workRequests: true } },
     },
   });
 
   return items.map((req) => {
     const mine = req.workRequests[0] || null;
+    const invite = req.workInvites[0] || null;
     return {
       id: req.id,
       createdAt: req.createdAt,
@@ -170,6 +179,13 @@ export async function discoverRequirements(
       status: req.status,
       business: req.business,
       requestCount: req._count.workRequests,
+      myInvite: invite
+        ? {
+            id: invite.id,
+            message: invite.message,
+            createdAt: invite.createdAt,
+          }
+        : null,
       myRequest: mine
         ? {
             id: mine.id,

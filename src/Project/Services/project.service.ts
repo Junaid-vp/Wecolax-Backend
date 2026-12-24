@@ -92,6 +92,9 @@ const projectInclude = {
   disputes: {
     orderBy: { createdAt: "desc" as const },
   },
+  reviews: {
+    orderBy: { createdAt: "desc" as const },
+  },
 };
 
 function formatProjectForViewer(
@@ -122,6 +125,7 @@ function formatProjectForViewer(
     ),
     revisions: project.revisions,
     disputes: project.disputes,
+    reviews: project.reviews,
   };
 }
 

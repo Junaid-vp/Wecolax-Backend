@@ -1,5 +1,6 @@
 import { prisma } from "../../Shared/Lib/prisma.js";
 import type { UserRole } from "../../Shared/Middleware/requireAuth.js";
+import { getCreatorRatingStats } from "../../Review/Services/review.service.js";
 import {
   emitToConversation,
   emitToUser,
@@ -398,5 +399,11 @@ export async function getCreatorPublicShowcase(creatorId: string) {
     },
   });
 
-  return creator;
+  if (!creator) return null;
+  const ratingStats = await getCreatorRatingStats(creator.id);
+
+  return {
+    ...creator,
+    ratingStats,
+  };
 }

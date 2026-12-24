@@ -22,6 +22,10 @@ import {
   paymentRouter,
   projectRouter,
 } from "./src/Project/Routes/project.routes.js";
+import {
+  professionalsRouter,
+  reviewRouter,
+} from "./src/Review/Routes/review.routes.js";
 import { razorpayWebhookController } from "./src/Project/Controller/project.controller.js";
 import { initSocketServer } from "./src/Chat/Socket/socketHandler.js";
 
@@ -93,6 +97,8 @@ app.use("/api/agreements", agreementRouter);
 app.use("/api/payments", paymentRouter);
 app.use("/api/projects", projectRouter);
 app.use("/api/admin/disputes", adminDisputeRouter);
+app.use("/api/reviews", reviewRouter);
+app.use("/api/professionals", professionalsRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

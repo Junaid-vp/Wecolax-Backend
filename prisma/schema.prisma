@@ -125,6 +125,7 @@ model Business {
   agreements          Agreement[]
   payments            EscrowPayment[]
   projects            Project[]
+  workInvites         WorkInvite[]
 }
 
 model Creator {
@@ -160,6 +161,7 @@ model Creator {
   agreements            Agreement[]
   payments              EscrowPayment[]
   projects              Project[]
+  workInvites           WorkInvite[]
 }
 
 model PortfolioItem {
@@ -199,6 +201,7 @@ model Requirement {
   conversations   Conversation[]
   agreements      Agreement[]
   projects        Project[]
+  workInvites     WorkInvite[]
 
   @@index([businessId])
   @@index([status, createdAt])
@@ -364,6 +367,7 @@ model Project {
   deliverables      Deliverable[]
   revisions         RevisionRequest[]
   disputes          Dispute[]
+  reviews           ProjectReview[]
 
   @@index([businessId, updatedAt])
   @@index([creatorId, updatedAt])
@@ -431,4 +435,38 @@ model Dispute {
 
   @@index([projectId])
   @@index([status])
+}
+
+model ProjectReview {
+  id                  String   @id @default(cuid())
+  createdAt           DateTime @default(now())
+  projectId           String
+  project             Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewerRole        String
+  reviewerId          String
+  revieweeRole        String
+  revieweeId          String
+  rating              Int
+  qualityRating       Int?
+  communicationRating Int?
+  timelinessRating    Int?
+  comment             String
+
+  @@unique([projectId, reviewerRole])
+  @@index([revieweeRole, revieweeId, createdAt])
+}
+
+model WorkInvite {
+  id            String      @id @default(cuid())
+  createdAt     DateTime    @default(now())
+  requirementId String
+  requirement   Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  businessId    String
+  business      Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  creatorId     String
+  creator       Creator     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  message       String
+
+  @@unique([requirementId, creatorId])
+  @@index([creatorId, createdAt])
 }
