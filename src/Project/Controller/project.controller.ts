@@ -31,6 +31,7 @@ import {
   getCreatorPayoutSummary,
   setupCreatorPayoutAccount,
 } from "../Services/routePayout.service.js";
+import { getDashboardSummary } from "../Services/dashboard.service.js";
 import {
   authorizeVaultMediaStream,
   cleanupUploadedVaultFiles,
@@ -613,4 +614,9 @@ export async function releaseProjectPayoutController(req: Request, res: Response
     message: "Payout released to creator's bank account!",
     data: result.payment,
   });
+}
+
+export async function getDashboardSummaryController(req: Request, res: Response) {
+  const summary = await getDashboardSummary(req.auth!.sub, req.auth!.role);
+  return res.status(200).json({ success: true, data: summary });
 }

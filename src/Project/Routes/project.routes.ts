@@ -13,6 +13,7 @@ import {
   creatorAcceptAgreementController,
   getConversationAgreementController,
   getCreatorPayoutController,
+  getDashboardSummaryController,
   getProjectController,
   getTermsController,
   listProjectsController,
@@ -123,6 +124,7 @@ paymentRouter.post(
 
 export const projectRouter = Router();
 projectRouter.get("/terms", requireAuth, getTermsController);
+projectRouter.get("/dashboard-summary", requireAuth, getDashboardSummaryController);
 projectRouter.get("/", requireAuth, listProjectsController);
 projectRouter.get(
   "/review/:deliverableId",
